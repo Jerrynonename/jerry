@@ -10,8 +10,16 @@ targets:
     type: application
     platform: iOS
     sources:
-      - path: DressUp
-      - path: Assets.xcassets
+      - path: .
+        excludes:
+          - "project.yml"
+          - "README.md"
+          - "Info.plist"
+          - "gen-icons.js"
+          - "*.xcodeproj"
+          - "Payload"
+          - "build"
+          - "*.ipa"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.dressup.game

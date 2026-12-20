@@ -10,8 +10,15 @@ targets:
     type: application
     platform: iOS
     sources:
-      - path: HapticLab
-      - path: Assets.xcassets
+      - path: .
+        excludes:
+          - "project.yml"
+          - "README.md"
+          - "Info.plist"
+          - "*.xcodeproj"
+          - "Payload"
+          - "build"
+          - "*.ipa"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.hapticlab.app
