@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>换装小小游戏</title>
+<style>
+  :root{
+    --pink:#ff6fa5; --pink-deep:#e84f8a; --bg1:#ffe9f2; --bg2:#fff7fb;
+    --ink:#5b3a4e; --line:#f3cfe0; --card:#ffffff;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%; margin:0;}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(160deg,var(--bg1),var(--bg2));
+    color:var(--ink); display:flex; flex-direction:column; overflow:hidden;
+    user-select:none; -webkit-user-select:none;
+  }
+  header{
+    flex:none; display:flex; align-items:center; gap:10px;
+    padding:10px 14px; padding-top:calc(10px + env(safe-area-inset-top));
+    background:rgba(255,255,255,.75); backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  header h1{font-size:18px; margin:0; flex:1; letter-spacing:1px;}
+  header .sub{font-size:11px; color:#b98aa4; font-weight:normal; display:block; letter-spacing:0;}
+  .btn{
+    border:none; border-radius:999px; padding:9px 16px; font-size:14px;
+    background:var(--pink); color:#fff; cursor:pointer; touch-action:manipulation;
+    box-shadow:0 2px 6px rgba(232,79,138,.35);
+  }
+  .btn.ghost{background:#fff; color:var(--pink-deep); border:1px solid var(--line); box-shadow:none;}
+  .btn:active{transform:scale(.96);}
+  main{flex:1; min-height:0; display:flex; flex-direction:column;}
+  #stageWrap{flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:10px; position:relative;}
+  #stage{
+    position:relative; background:#fff; border-radius:18px; overflow:hidden;
+    box-shadow:0 6px 24px rgba(214,120,160,.25); border:1px solid var(--line);
+    touch-action:none;
+  }
+  .layer{position:absolute; transform-origin:center center; will-change:transform;}
+  .layer img{width:100%; height:100%; object-fit:contain; pointer-events:none; display:block;}
+  .layer.selected{outline:2px dashed var(--pink); outline-offset:2px;}
+  #stageTip{
+    position:absolute; left:0; right:0; bottom:6px; text-align:center;
+    font-size:11px; color:#c9a0b8; pointer-events:none;
+  }
+  #layerBar{
+    position:absolute; top:14px; left:50%; transform:translateX(-50%);
+    display:none; align-items:center; gap:8px; background:rgba(255,255,255,.92);
+    border:1px solid var(--line); border-radius:999px; padding:5px 10px; font-size:12px;
+    box-shadow:0 2px 8px rgba(214,120,160,.2); max-width:92%;
+  }
+  #layerBar.show{display:flex;}
+  #layerBar .name{max-width:34vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  #layerBar button{
+    border:none; background:var(--bg1); color:var(--pink-deep); border-radius:999px;
+    padding:5px 10px; font-size:12px; cursor:pointer; touch-action:manipulation;
+  }
+  #wardrobe{
+    flex:none; height:36vh; min-height:225px; max-height:330px;
+    background:rgba(255,255,255,.85); border-top:1px solid var(--line);
+    display:flex; flex-direction:column;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  #tabs{display:flex; gap:6px; overflow-x:auto; padding:10px 12px 6px; scrollbar-width:none;}
+  #tabs::-webkit-scrollbar{display:none;}
+  .tab{
+    flex:none; border:1px solid var(--line); background:#fff; color:var(--ink);
+    border-radius:999px; padding:8px 16px; font-size:14px; cursor:pointer; touch-action:manipulation;
+  }
+  .tab.on{background:var(--pink); border-color:var(--pink); color:#fff;}
+  #items{
+    flex:1; min-height:0; overflow-y:auto; padding:8px 12px 14px;
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(86px,1fr)); gap:10px;
+    align-content:start;
+  }
+  .tile{
+    position:relative; border:2px solid var(--line); border-radius:14px; background:#fff;
+    padding:6px 4px 4px; cursor:pointer; text-align:center; touch-action:manipulation;
+  }
+  .tile.on{border-color:var(--pink); box-shadow:0 0 0 2px rgba(255,111,165,.25);}
+  .tile img{width:100%; height:64px; object-fit:contain; display:block; pointer-events:none;}
+  .tile .tname{font-size:11px; margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .tile .badge{
+    position:absolute; top:-7px; right:-6px; background:var(--pink); color:#fff;
+    font-size:10px; border-radius:999px; padding:2px 7px; display:none;
+  }
+  .tile.on .badge{display:block;}
+  .tile .del{
+    position:absolute; top:-7px; left:-6px; width:20px; height:20px; border-radius:50%;
+    border:none; background:#8b6a7c; color:#fff; font-size:12px; line-height:1; cursor:pointer;
+  }
+  .tile.upload{border-style:dashed; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:96px;}
+  .tile.upload .plus{font-size:26px; color:var(--pink); line-height:1;}
+  .tile.upload .tname{color:var(--pink-deep);}
+  #toast{
+    position:fixed; left:50%; bottom:calc(40vh + 16px); transform:translateX(-50%) translateY(20px);
+    background:rgba(70,40,58,.92); color:#fff; font-size:13px; padding:9px 16px;
+    border-radius:999px; opacity:0; pointer-events:none; transition:.25s; max-width:86vw; text-align:center; z-index:99;
+  }
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  @media (min-width:860px){
+    main{flex-direction:row;}
+    #wardrobe{height:auto; max-height:none; width:390px; border-top:none; border-left:1px solid var(--line);}
+    #toast{bottom:24px;}
+    header h1{font-size:20px;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>换装小小游戏<span class="sub">空白占位图可随时上传照片替换</span></h1>
+  <button class="btn ghost" id="btnDemo" style="display:none">演示模式</button>
+  <button class="btn" id="btnSave">保存照片</button>
+  <button class="btn ghost" id="btnReset">重置</button>
+</header>
+<main>
+  <section id="stageWrap">
+    <div id="stage">
+      <div id="stageTip">点服饰穿上/脱下 · 单指拖动 · 双指捏合缩放</div>
+    </div>
+    <div id="layerBar">
+      <span class="name" id="layerName"></span>
+      <button id="btnLayerReset">复位</button>
+      <button id="btnRemove">脱下</button>
+    </div>
+  </section>
+  <section id="wardrobe">
+    <nav id="tabs"></nav>
+    <div id="items"></div>
+  </section>
+</main>
+<div id="toast"></div>
+<input type="file" id="fileInput" accept="image/*" hidden>
+
+<script>
+"use strict";
+/* =========================================================
+   换装小小游戏 —— 单文件、零依赖、触屏优先
+   角色与服饰默认使用「空白占位图」，玩家可上传自己的照片替换。
+   想改默认分类/摆放区域：修改下面 SLOTS 即可。
+   ========================================================= */
+
+// 每个分类对应画布上的一个摆放区域（百分比坐标）与叠放层级 z
+const SLOTS=[
+  {id:"base",      name:"角色",   z:0, region:{x:5,  y:2,  w:90, h:96}},
+  {id:"hair",      name:"发型",   z:5, region:{x:22, y:1,  w:56, h:24}},
+  {id:"top",       name:"上装",   z:3, region:{x:16, y:22, w:68, h:30}},
+  {id:"bottom",    name:"下装",   z:2, region:{x:22, y:48, w:56, h:34}},
+  {id:"dress",     name:"连衣裙", z:4, region:{x:14, y:22, w:72, h:58}},
+  {id:"shoes",     name:"鞋子",   z:1, region:{x:24, y:80, w:52, h:17}},
+  {id:"accessory", name:"配饰",   z:6, region:{x:56, y:4,  w:38, h:26}}
+];
+const STORE_KEY="dressup-game-v1";
+
+const $=id=>document.getElementById(id);
+const stage=$("stage"), stageWrap=$("stageWrap"), tabsEl=$("tabs"), itemsEl=$("items");
+const fileInput=$("fileInput"), layerBar=$("layerBar"), layerName=$("layerName");
+
+let items={};        // 分类 -> 服饰列表（含空白占位与用户上传）
+let equipped={};     // 分类 -> 当前穿着的服饰 id
+let transforms={};   // 服饰 id -> {tx,ty,s}（tx/ty 为画布宽度比例，跨设备一致）
+let selected=null;   // 当前选中的服饰 id（用于拖动/缩放）
+let activeSlot="base";
+let pendingSlot=null;
+
+/* ---------- 空白占位图（SVG，可被上传照片替换） ---------- */
+function placeholderSVG(label){
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300">'
+    +'<rect x="8" y="8" width="284" height="284" rx="18" fill="#fffdf8" stroke="#d9a7c7" stroke-width="3" stroke-dasharray="10 8"/>'
+    +'<text x="150" y="138" text-anchor="middle" font-family="sans-serif" font-size="30" fill="#b06a92">'+label+'</text>'
+    +'<text x="150" y="178" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#c9a0b8">空白占位图</text>'
+    +'<text x="150" y="208" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#c9a0b8">上传照片即可替换</text>'
+    +'</svg>';
+  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+}
+function blankItem(slot,tag){
+  return {id:"blank_"+slot.id+"_"+tag, name:"空白"+tag, src:placeholderSVG(slot.name+(tag?" "+tag:"")), custom:false};
+}
+SLOTS.forEach(s=>{
+  items[s.id]= s.id==="base" ? [blankItem(s,"")] : [blankItem(s,"A"),blankItem(s,"B")];
+});
+
+/* ---------- 本地存档 ---------- */
+function save(){
+  const customItems={};
+  SLOTS.forEach(s=>{ const c=items[s.id].filter(i=>i.custom); if(c.length) customItems[s.id]=c; });
+  try{ localStorage.setItem(STORE_KEY,JSON.stringify({customItems,equipped,transforms})); }
+  catch(e){ toast("存储空间不足：新照片仅本次页面有效"); }
+}
+let saveTimer=null;
+function saveSoon(){ clearTimeout(saveTimer); saveTimer=setTimeout(save,400); }
+(function load(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(STORE_KEY)||"null");
+    if(!saved){ equipped.base=items.base[0].id; return; }
+    Object.keys(saved.customItems||{}).forEach(k=>{ if(items[k]) items[k]=items[k].concat(saved.customItems[k]); });
+    equipped=saved.equipped||{}; transforms=saved.transforms||{};
+    Object.keys(equipped).forEach(k=>{ if(!findItem(k,equipped[k])) delete equipped[k]; });
+  }catch(e){}
+})();
+
+function findItem(slot,id){ return (items[slot]||[]).find(i=>i.id===id)||null; }
+function findItemById(id){ for(const s of SLOTS){ const it=findItem(s.id,id); if(it) return {slot:s.id,item:it}; } return null; }
+function getT(id){ if(!transforms[id]) transforms[id]={tx:0,ty:0,s:1}; return transforms[id]; }
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+
+/* ---------- 演示模式：把操作上报给安卓代码联动页 ---------- */
+function emit(type,data){
+  try{
+    if(window.AndroidBridge&&typeof window.AndroidBridge.codeEvent==="function"){
+      window.AndroidBridge.codeEvent(JSON.stringify(Object.assign({type:type},data||{})));
+    }
+  }catch(e){}
+}
+function emitMove(id){
+  const now=Date.now();
+  if(now-(emitMove._t||0)<150) return;
+  emitMove._t=now;
+  const t=getT(id);
+  emit("move",{id:id,tx:+t.tx.toFixed(2),ty:+t.ty.toFixed(2),s:+t.s.toFixed(2)});
+}
+
+/* ---------- 画布渲染 ---------- */
+function fitStage(){
+  const aw=stageWrap.clientWidth-20, ah=stageWrap.clientHeight-20, ar=3/4;
+  let h=ah, w=h*ar;
+  if(w>aw){ w=aw; h=w/ar; }
+  stage.style.width=Math.max(120,w)+"px";
+  stage.style.height=Math.max(160,h)+"px";
+  SLOTS.forEach(s=>{ const el=stage.querySelector('.layer[data-slot="'+s.id+'"]'); if(el) applyT(equipped[s.id]); });
+}
+function applyT(id){
+  const el=stage.querySelector('.layer[data-item="'+id+'"]');
+  if(!el) return;
+  const t=getT(id);
+  el.style.transform="translate("+(t.tx*stage.clientWidth)+"px,"+(t.ty*stage.clientWidth)+"px) scale("+t.s+")";
+}
+function renderStage(){
+  stage.querySelectorAll(".layer").forEach(n=>n.remove());
+  SLOTS.filter(s=>equipped[s.id])
+    .map(s=>({s,it:findItem(s.id,equipped[s.id])}))
+    .filter(o=>o.it)
+    .sort((a,b)=>a.s.z-b.s.z)
+    .forEach(({s,it})=>{
+      const d=document.createElement("div");
+      d.className="layer"+(selected===it.id?" selected":"");
+      d.dataset.item=it.id; d.dataset.slot=s.id;
+      const r=s.region;
+      d.style.left=r.x+"%"; d.style.top=r.y+"%"; d.style.width=r.w+"%"; d.style.height=r.h+"%";
+      d.style.zIndex=s.z;
+      const img=new Image(); img.src=it.src; img.draggable=false; img.alt=it.name;
+      d.appendChild(img); stage.appendChild(d);
+      applyT(it.id);
+    });
+  updateLayerBar();
+}
+function updateLayerBar(){
+  const info=selected?findItemById(selected):null;
+  if(!info){ layerBar.classList.remove("show"); return; }
+  const slot=SLOTS.find(s=>s.id===info.slot);
+  layerName.textContent=slot.name+" · "+info.item.name;
+  layerBar.classList.add("show");
+}
+function select(id){
+  selected=id;
+  stage.querySelectorAll(".layer").forEach(el=>el.classList.toggle("selected",el.dataset.item===id));
+  updateLayerBar();
+  emit("select",{id:id});
+}
+
+/* ---------- 衣柜渲染 ---------- */
+function renderTabs(){
+  tabsEl.innerHTML="";
+  SLOTS.forEach(s=>{
+    const b=document.createElement("button");
+    b.className="tab"+(s.id===activeSlot?" on":"");
+    b.textContent=s.name+(equipped[s.id]?" ✓":"");
+    b.onclick=()=>{ activeSlot=s.id; renderTabs(); renderItems(); emit("tab",{slot:s.id}); };
+    tabsEl.appendChild(b);
+  });
+}
+function renderItems(){
+  itemsEl.innerHTML="";
+  const up=document.createElement("div");
+  up.className="tile upload";
+  up.innerHTML='<span class="plus">＋</span><span class="tname">上传照片</span>';
+  up.onclick=()=>{ pendingSlot=activeSlot; fileInput.click(); };
+  itemsEl.appendChild(up);
+  items[activeSlot].forEach(it=>{
+    const t=document.createElement("div");
+    t.className="tile"+(equipped[activeSlot]===it.id?" on":"");
+    const img=new Image(); img.src=it.src; img.alt=it.name;
+    const nm=document.createElement("div"); nm.className="tname"; nm.textContent=it.name;
+    const badge=document.createElement("span"); badge.className="badge"; badge.textContent="穿着中";
+    t.appendChild(img); t.appendChild(nm); t.appendChild(badge);
+    if(it.custom){
+      const del=document.createElement("button"); del.className="del"; del.textContent="×";
+      del.onclick=e=>{
+        e.stopPropagation();
+        if(!confirm("删除照片「"+it.name+"」？")) return;
+        items[activeSlot]=items[activeSlot].filter(x=>x.id!==it.id);
+        if(equipped[activeSlot]===it.id) delete equipped[activeSlot];
+        delete transforms[it.id];
+        if(selected===it.id) selected=null;
+        save(); renderAll();
+      };
+      t.appendChild(del);
+    }
+    t.onclick=()=>{
+      if(equipped[activeSlot]===it.id){ delete equipped[activeSlot]; if(selected===it.id) selected=null; emit("unequip",{slot:activeSlot,item:it.id}); }
+      else { equipped[activeSlot]=it.id; selected=it.id; emit("equip",{slot:activeSlot,item:it.id}); }
+      save(); renderAll();
+    };
+    itemsEl.appendChild(t);
+  });
+}
+function renderAll(){ renderStage(); renderTabs(); renderItems(); }
+
+/* ---------- 触屏 / 鼠标：拖动移动、双指缩放、点按选中 ---------- */
+const pointers=new Map();
+let drag=null, pinch=null, tapInfo=null;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+function hitTest(x,y){
+  const layers=[...stage.querySelectorAll(".layer")].sort((a,b)=>(+b.style.zIndex)-(+a.style.zIndex));
+  for(const el of layers){
+    const r=el.getBoundingClientRect();
+    if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom) return el.dataset.item;
+  }
+  return null;
+}
+stage.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  stage.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===1){
+    const id=hitTest(e.clientX,e.clientY);
+    tapInfo={x:e.clientX,y:e.clientY,t:Date.now(),moved:0};
+    if(id){ select(id); const t=getT(id); drag={id,sx:e.clientX,sy:e.clientY,tx:t.tx,ty:t.ty,moved:0}; }
+    else drag=null;
+  }else if(pointers.size===2){
+    drag=null;
+    const [a,b]=[...pointers.values()];
+    if(selected){ const t=getT(selected); pinch={id:selected,d0:Math.max(dist(a,b),1),s0:t.s,tx0:t.tx,ty0:t.ty,c0:mid(a,b)}; }
+  }
+});
+stage.addEventListener("pointermove",e=>{
+  if(!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&pointers.size>=2){
+    const [a,b]=[...pointers.values()];
+    const t=getT(pinch.id), c=mid(a,b);
+    t.s=clamp(pinch.s0*dist(a,b)/pinch.d0,0.2,5);
+    t.tx=pinch.tx0+(c.x-pinch.c0.x)/stage.clientWidth;
+    t.ty=pinch.ty0+(c.y-pinch.c0.y)/stage.clientWidth;
+    applyT(pinch.id);
+    if(tapInfo) tapInfo.moved=99;
+    emitMove(pinch.id);
+    saveSoon();
+  }else if(drag&&pointers.size===1){
+    const dx=e.clientX-drag.sx, dy=e.clientY-drag.sy;
+    drag.moved=Math.max(drag.moved,Math.abs(dx)+Math.abs(dy));
+    if(tapInfo) tapInfo.moved=drag.moved;
+    if(drag.moved>4){
+      const t=getT(drag.id);
+      t.tx=drag.tx+dx/stage.clientWidth; t.ty=drag.ty+dy/stage.clientWidth;
+      applyT(drag.id); emitMove(drag.id); saveSoon();
+    }
+  }
+});
+function endPointer(e){
+  pointers.delete(e.pointerId);
+  if(pointers.size<2) pinch=null;
+  if(pointers.size===0){
+    if(tapInfo&&tapInfo.moved<8&&Date.now()-tapInfo.t<500){
+      const id=hitTest(e.clientX,e.clientY);
+      select(id||null);
+    }
+    save();
+    drag=null; tapInfo=null;
+  }
+}
+stage.addEventListener("pointerup",endPointer);
+stage.addEventListener("pointercancel",endPointer);
+stage.addEventListener("wheel",e=>{
+  if(!selected) return;
+  e.preventDefault();
+  const t=getT(selected);
+  t.s=clamp(t.s*(e.deltaY<0?1.1:0.9),0.2,5);
+  applyT(selected); emitMove(selected); saveSoon();
+},{passive:false});
+
+/* ---------- 上传照片（自动压缩；带透明存 PNG，不透明存 JPEG 防存档膨胀） ---------- */
+function downscale(file){
+  return new Promise((res,rej)=>{
+    const fr=new FileReader();
+    fr.onload=()=>{
+      const img=new Image();
+      img.onload=()=>{
+        const max=1200, k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+        const w=Math.round(img.naturalWidth*k), h=Math.round(img.naturalHeight*k);
+        const c=document.createElement("canvas"); c.width=w; c.height=h;
+        const ctx=c.getContext("2d");
+        ctx.drawImage(img,0,0,w,h);
+        // 抽样 alpha：存在半透明像素才保留 PNG，否则 JPEG 0.8，避免 localStorage 被 PNG 撑爆
+        let hasAlpha=false;
+        try{
+          const d=ctx.getImageData(0,0,w,h).data;
+          for(let i=3;i<d.length;i+=16){ if(d[i]<250){ hasAlpha=true; break; } }
+        }catch(e){ hasAlpha=true; }
+        res(hasAlpha?c.toDataURL("image/png"):c.toDataURL("image/jpeg",0.8));
+      };
+      img.onerror=()=>rej(new Error("decode"));
+      img.src=fr.result;
+    };
+    fr.onerror=()=>rej(new Error("read"));
+    fr.readAsDataURL(file);
+  });
+}
+fileInput.addEventListener("change",async()=>{
+  const f=fileInput.files&&fileInput.files[0];
+  fileInput.value="";
+  if(!f||!pendingSlot) return;
+  if(!/^image\//.test(f.type)){ toast("请选择图片文件"); return; }
+  try{
+    const src=await downscale(f);
+    const it={id:"u"+Date.now()+Math.random().toString(36).slice(2,6),
+      name:(f.name.replace(/\.[^.]+$/,"").slice(0,12))||"我的照片", src, custom:true};
+    items[pendingSlot].push(it);
+    equipped[pendingSlot]=it.id; selected=it.id;
+    save(); renderAll();
+    emit("upload",{slot:pendingSlot,item:it.id});
+    toast("已穿上「"+it.name+"」，可在画布上拖动、双指缩放");
+  }catch(err){ toast("图片读取失败，请换一张试试"); }
+});
+
+/* ---------- 保存合影 ---------- */
+function snapshot(){
+  const k=2, W=Math.round(stage.clientWidth*k), H=Math.round(stage.clientHeight*k);
+  const c=document.createElement("canvas"); c.width=W; c.height=H;
+  const ctx=c.getContext("2d");
+  ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,W,H);
+  const layers=[...stage.querySelectorAll(".layer")].sort((a,b)=>(+a.style.zIndex)-(+b.style.zIndex));
+  for(const el of layers){
+    const img=el.querySelector("img");
+    if(!img.complete||!img.naturalWidth) continue;
+    const slot=SLOTS.find(s=>s.id===el.dataset.slot), r=slot.region;
+    const rx=r.x/100*W, ry=r.y/100*H, rw=r.w/100*W, rh=r.h/100*H;
+    const t=transforms[el.dataset.item]||{tx:0,ty:0,s:1};
+    ctx.save();
+    ctx.translate(rx+rw/2+t.tx*W, ry+rh/2+t.ty*W);
+    ctx.scale(t.s,t.s);
+    const fit=Math.min(rw/img.naturalWidth, rh/img.naturalHeight);
+    const dw=img.naturalWidth*fit, dh=img.naturalHeight*fit;
+    ctx.drawImage(img,-dw/2,-dh/2,dw,dh);
+    ctx.restore();
+  }
+  return c.toDataURL("image/png");
+}
+$("btnSave").onclick=()=>{
+  try{
+    const url=snapshot();
+    emit("save",{});
+    if(window.AndroidBridge&&typeof window.AndroidBridge.saveImage==="function"){
+      window.AndroidBridge.saveImage(url);
+      toast("正在保存到手机相册…");
+    }else if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.iosBridge){
+      window.webkit.messageHandlers.iosBridge.postMessage({action:"saveImage",data:url});
+      toast("正在保存到系统相册…");
+    }else{
+      const a=document.createElement("a");
+      a.href=url; a.download="换装照片_"+Date.now()+".png";
+      document.body.appendChild(a); a.click(); a.remove();
+      toast("照片已开始下载");
+    }
+  }catch(e){ toast("保存失败，请重试"); }
+};
+$("btnReset").onclick=()=>{
+  if(!confirm("重置当前搭配？（已上传的照片会保留）")) return;
+  equipped={}; transforms={}; selected=null;
+  save(); renderAll(); emit("reset",{});
+};
+$("btnLayerReset").onclick=()=>{
+  if(!selected) return;
+  transforms[selected]={tx:0,ty:0,s:1};
+  applyT(selected); save(); emit("move",{id:selected,tx:0,ty:0,s:1});
+};
+$("btnRemove").onclick=()=>{
+  const info=selected?findItemById(selected):null;
+  if(!info) return;
+  delete equipped[info.slot]; selected=null;
+  save(); renderAll(); emit("unequip",{slot:info.slot,item:info.item.id});
+};
+
+/* ---------- 提示与启动 ---------- */
+let toastTimer=null;
+function toast(msg){
+  const t=$("toast");
+  t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove("show"),2600);
+}
+if(window.AndroidBridge&&typeof window.AndroidBridge.openDemo==="function"){
+  const bd=$("btnDemo");
+  bd.style.display="";
+  bd.onclick=()=>window.AndroidBridge.openDemo();
+}
+window.addEventListener("resize",fitStage);
+if(window.ResizeObserver) new ResizeObserver(fitStage).observe(stageWrap);
+renderAll();
+requestAnimationFrame(fitStage);
+</script>
+</body>
+</html>
